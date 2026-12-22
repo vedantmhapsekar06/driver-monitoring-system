@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+models/face_landmarker.task
+models/*.part
+models/eye_cnn.pt
+data/
+mrlEyes_2018_01/
+*.zip
+.vscode/
+.idea/
+.claude/

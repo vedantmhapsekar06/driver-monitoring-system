@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Driver Monitoring System</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>Driver Monitoring System</h1>
+        <p>Fatigue &amp; distraction detection · MediaPipe Face Mesh + OpenCV + CNN</p>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip" id="chip-conn"><i></i><b>Disconnected</b></span>
+      <span class="chip" id="chip-cnn" title="Eye-state CNN">CNN: –</span>
+      <span class="chip mono" id="chip-fps">– fps</span>
+      <span class="chip mono" id="chip-latency">– ms</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-col">
+      <div class="stage" id="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="status-banner" id="status-banner" data-status="IDLE">
+          <span id="status-text">Start the camera to begin</span>
+        </div>
+        <div class="alert-stack" id="alert-stack"></div>
+        <div class="calib" id="calib" hidden>
+          <p>Calibrating — look straight at the road with your eyes open</p>
+          <div class="bar"><i id="calib-bar"></i></div>
+        </div>
+        <div class="placeholder" id="placeholder">
+          <div class="ph-icon" aria-hidden="true"></div>
+          <p>Camera is off</p>
+          <small>Frames are analysed by the Python backend on this machine. Nothing is uploaded elsewhere.</small>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn primary" id="btn-camera">Start camera</button>
+        <label class="btn" for="file-input">Analyse a video file</label>
+        <input type="file" id="file-input" accept="video/*" hidden>
+        <button class="btn" id="btn-stop" disabled>Stop</button>
+        <span class="spacer"></span>
+        <button class="btn" id="btn-calibrate" disabled>Recalibrate</button>
+        <button class="btn" id="btn-sound" aria-pressed="true">Sound on</button>
+        <button class="btn" id="btn-settings">Thresholds</button>
+      </div>
+
+      <div class="card charts">
+        <div class="card-head">
+          <h2>Live signals <small>last 30 s</small></h2>
+          <div class="legend">
+            <span><i style="background:var(--c-ear)"></i>EAR (eyes)</span>
+            <span><i style="background:var(--c-mar)"></i>MAR (mouth)</span>
+            <span><i class="dash"></i>thresholds</span>
+          </div>
+        </div>
+        <canvas id="chart" height="150"></canvas>
+      </div>
+    </section>
+
+    <aside class="side-col">
+      <div class="scores">
+        <div class="card score" id="score-fatigue">
+          <h2>Fatigue</h2>
+          <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="track"/><circle cx="50" cy="50" r="42" class="val" id="ring-fatigue"/></svg><b id="val-fatigue">0</b></div>
+          <small>PERCLOS · yawns · eye closure</small>
+        </div>
+        <div class="card score" id="score-distraction">
+          <h2>Distraction</h2>
+          <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="track"/><circle cx="50" cy="50" r="42" class="val" id="ring-distraction"/></svg><b id="val-distraction">0</b></div>
+          <small>head pose · gaze · time off road</small>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Eyes</h2>
+        <div class="grid2">
+          <div class="metric"><label>Eye aspect ratio</label><b class="mono" id="m-ear">–</b><small id="m-ear-thr">threshold –</small></div>
+          <div class="metric"><label>Eye state</label><b id="m-eyes">–</b><small id="m-pclosed">P(closed) –</small></div>
+          <div class="metric"><label>PERCLOS (60 s)</label><b class="mono" id="m-perclos">–</b><small>warning ≥ 15%</small></div>
+          <div class="metric"><label>Blink rate</label><b class="mono" id="m-blink">–</b><small>per minute</small></div>
+        </div>
+        <div class="split-bar" title="Eye closure probability: geometry vs CNN">
+          <div><label>EAR geometry</label><span class="bar"><i id="b-ear"></i></span></div>
+          <div><label>CNN</label><span class="bar"><i id="b-cnn"></i></span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Mouth</h2>
+        <div class="grid2">
+          <div class="metric"><label>Mouth aspect ratio</label><b class="mono" id="m-mar">–</b><small id="m-mar-thr">yawn ≥ –</small></div>
+          <div class="metric"><label>Yawns (5 min)</label><b class="mono" id="m-yawns">–</b><small id="m-yawning">–</small></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Head pose &amp; gaze</h2>
+        <div class="pose-row">
+          <div class="pose-vals">
+            <div class="metric"><label>Yaw</label><b class="mono" id="m-yaw">–</b></div>
+            <div class="metric"><label>Pitch</label><b class="mono" id="m-pitch">–</b></div>
+            <div class="metric"><label>Roll</label><b class="mono" id="m-roll">–</b></div>
+            <div class="metric"><label>Head</label><b id="m-head">–</b></div>
+          </div>
+          <div class="gaze-box" title="Gaze direction (driver's view)">
+            <span class="zone" id="gaze-zone"></span>
+            <span class="dot" id="gaze-dot"></span>
+            <em class="l">L</em><em class="r">R</em><em class="d">down</em>
+          </div>
+        </div>
+        <p class="gaze-label">Gaze: <b id="m-gaze">–</b> <span id="m-offroad"></span></p>
+      </div>
+
+      <div class="card log">
+        <div class="card-head"><h2>Event log</h2><button class="link" id="btn-clear">Clear</button></div>
+        <ol id="log"><li class="empty">No events yet</li></ol>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Detection thresholds</h2>
+      <p class="hint">Changes apply to the live session immediately.</p>
+      <div id="settings-fields"></div>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel" id="btn-defaults" type="button">Reset to defaults</button>
+        <button class="btn primary" value="ok">Done</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

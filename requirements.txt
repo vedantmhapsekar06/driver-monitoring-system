@@ -1,0 +1,5 @@
+mediapipe>=0.10.14
+opencv-python>=4.8
+numpy>=1.24
+fastapi>=0.110
+uvicorn[standard]>=0.27

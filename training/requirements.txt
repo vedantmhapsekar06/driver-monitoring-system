@@ -1,0 +1,5 @@
+# Only needed to train the CNN (Colab already has torch).
+torch>=2.2
+opencv-python-headless>=4.8
+numpy>=1.24
+matplotlib
