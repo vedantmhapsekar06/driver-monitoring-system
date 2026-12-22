@@ -4,7 +4,11 @@ Real-time driver **fatigue** and **distraction** detection from an ordinary webc
 
 Built with **Python · OpenCV · MediaPipe Face Mesh · a CNN eye-state classifier · FastAPI**.
 
-![Dashboard detecting a head turn (test video built from a public-domain portrait)](docs/dashboard.jpg)
+![Live dashboard: the driver has kept their head turned for over 2 s, so the distraction alert fires](docs/dashboard.jpg)
+
+<sub>Dashboard running on a test video made from a public-domain portrait: head turned right for 2 s → "Eyes off the road" alert. The trained CNN is active (top right).</sub>
+
+**Eye-state CNN: 97.7% accuracy on people it never saw in training** (MRL Eye Dataset, split by person).
 
 ## What it detects
 
@@ -81,9 +85,25 @@ On first run the MediaPipe face model (`face_landmarker.task`, 3.6 MB) is downlo
 * **Robustness:** histogram equalisation plus brightness/contrast/gamma/blur/noise/crop augmentation, because MRL is infrared and a webcam isn't.
 * **Fusion:** `P(closed) = 0.5·P_EAR + 0.5·P_CNN` (weight adjustable in the dashboard). Without a trained model the app runs on EAR alone and says so in the header.
 
+### Results
+
+The trained model is included in [`models/eye_cnn.onnx`](models/eye_cnn.onnx) (1.6 MB); full metrics and training history are in [`models/eye_cnn.json`](models/eye_cnn.json).
+
+| Test set: 5 people never seen in training (7,460 eye images) | |
+|---|---|
+| Accuracy | **97.7%** |
+| Closed-eye recall (closed eyes caught) | **98.0%** |
+| Closed-eye precision | **97.5%** |
+| Closed-eye F1 | **0.977** |
+| OpenCV DNN vs PyTorch output difference | 1.2 × 10⁻⁶ (same model) |
+
+![CNN training curves and test confusion matrix](docs/cnn_training.png)
+
 ### Train it on Google Colab
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vedantmhapsekar06/driver-monitoring-system/blob/main/training/train_eye_cnn_colab.ipynb)
+
+The repo already ships a trained model; retrain only if you want to change it.
 
 1. Open the notebook above, choose **Runtime → Change runtime type → T4 GPU**, then **Run all** (~10–15 min).
 2. It downloads MRL, trains, checks that OpenCV's ONNX output matches PyTorch, and downloads `eye_cnn.onnx` + `eye_cnn.json`.
